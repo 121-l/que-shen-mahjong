@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   BookOpen,
   Gamepad2,
+  Gift,
   Palette,
   Play,
   Smartphone,
@@ -13,7 +14,8 @@ import {
 import { AI_PROFILES } from '@shared/aiProfiles';
 import { PROVINCE_LIST } from '@shared/tiles';
 import type { AIDifficulty, GameRules, ProvinceId } from '@shared/types';
-import { DIFFICULTY_META, getRankTitle, type PlayerProfile } from '../storage/profileStore';
+import { soundEngine } from '../audio/soundEngine';
+import { DIFFICULTY_META, getRankTitle, hasPendingDailyReward, type PlayerProfile } from '../storage/profileStore';
 
 interface LobbyViewProps {
   profile: PlayerProfile;
@@ -24,6 +26,8 @@ interface LobbyViewProps {
   onOpenOnline: () => void;
   onOpenPuzzles: () => void;
   onOpenProfile: (tab: 'profile' | 'theme' | 'ios') => void;
+  onOpenDaily: () => void;
+  onOpenVault: () => void;
 }
 
 export const LobbyView: React.FC<LobbyViewProps> = ({
@@ -35,11 +39,34 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onOpenOnline,
   onOpenPuzzles,
   onOpenProfile,
+  onOpenDaily,
+  onOpenVault,
 }) => {
   const rules = profile.savedRules;
   const rank = getRankTitle(profile.xp);
   const puzzleCleared = Object.keys(profile.puzzleStars).length;
   const totalStars = Object.values(profile.puzzleStars).reduce((s, v) => s + v, 0);
+  const hasDaily = hasPendingDailyReward(profile);
+
+  // Triple-click coin badge opens the owner's private Vault modal
+  const coinTapRef = useRef<{ count: number; ts: number }>({ count: 0, ts: 0 });
+  const handleCoinSecretTap = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const now = Date.now();
+    if (now - coinTapRef.current.ts > 1200) {
+      coinTapRef.current = { count: 1, ts: now };
+    } else {
+      coinTapRef.current.count += 1;
+      coinTapRef.current.ts = now;
+    }
+    if (coinTapRef.current.count >= 3) {
+      coinTapRef.current = { count: 0, ts: 0 };
+      soundEngine.playCoinGain();
+      onOpenVault();
+    } else {
+      soundEngine.playButtonClick();
+    }
+  };
 
   return (
     <div className="app-shell felt-bg safe-area" style={{ padding: '14px 14px 28px' }}>
@@ -88,12 +115,60 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <button
               type="button"
               className="btn-ghost"
+              onClick={() => {
+                soundEngine.playButtonClick();
+                onOpenDaily();
+              }}
+              style={{
+                position: 'relative',
+                padding: '7px 11px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 12.5,
+                fontWeight: 800,
+                borderColor: hasDaily ? '#facc15' : 'var(--border-soft)',
+                color: hasDaily ? '#fde047' : 'var(--text-main)',
+              }}
+            >
+              <Gift size={15} /> 每日领钱
+              {hasDaily && (
+                <span
+                  className="animate-red-dot"
+                  style={{
+                    position: 'absolute',
+                    top: -4,
+                    right: -4,
+                    width: 10,
+                    height: 10,
+                    borderRadius: '50%',
+                    background: '#ef4444',
+                    border: '1.5px solid #fff',
+                  }}
+                />
+              )}
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
               onClick={() => onOpenProfile('profile')}
               style={{ padding: '7px 12px', display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 13 }}
             >
               <span style={{ fontSize: 18 }}>{profile.avatar}</span>
               <span style={{ fontWeight: 800 }}>{profile.nickname}</span>
-              <span style={{ color: '#fde047', fontWeight: 900 }}>{profile.coins}</span>
+              <span
+                onClick={handleCoinSecretTap}
+                title="连点3次打开老板小金库"
+                style={{
+                  color: '#fde047',
+                  fontWeight: 900,
+                  padding: '1px 6px',
+                  borderRadius: 6,
+                  background: 'rgba(250,204,21,0.14)',
+                }}
+              >
+                🪙 {profile.coins.toLocaleString()}
+              </span>
             </button>
             <button
               type="button"

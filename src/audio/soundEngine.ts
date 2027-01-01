@@ -1,4 +1,4 @@
-// Zero-dependency offline Web Audio API sound effects + optional Web Speech API dialect voice
+// Zero-dependency offline Web Audio API rich sound effects + optional Web Speech API dialect voice
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -13,7 +13,9 @@ class SoundEngine {
   public unlock() {
     try {
       if (!this.ctx) {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (AudioCtx) {
           this.ctx = new AudioCtx();
         }
@@ -32,136 +34,176 @@ class SoundEngine {
     return this.ctx;
   }
 
-  // Realistic crisp jade-tile clack sound
-  public playTileClick(pitch = 1) {
+  private playTone(
+    freqStart: number,
+    freqEnd: number,
+    duration: number,
+    volume: number,
+    type: OscillatorType = 'triangle',
+    delay = 0,
+  ) {
     const ctx = this.getCtx();
     if (!ctx) return;
     try {
-      const now = ctx.currentTime;
+      const start = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc2.type = 'sine';
-      osc.frequency.setValueAtTime(1450 * pitch, now);
-      osc.frequency.exponentialRampToValueAtTime(320 * pitch, now + 0.045);
-      osc2.frequency.setValueAtTime(2800 * pitch, now);
-      osc2.frequency.exponentialRampToValueAtTime(900 * pitch, now + 0.03);
-
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.24, now + 0.004);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, start);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), start + duration);
+      }
+      gain.gain.setValueAtTime(0.0008, start);
+      gain.gain.linearRampToValueAtTime(volume, start + Math.min(0.012, duration * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0008, start + duration);
       osc.connect(gain);
-      osc2.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now);
-      osc2.start(now);
-      osc.stop(now + 0.07);
-      osc2.stop(now + 0.07);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
     } catch {
       // ignore
     }
   }
 
-  // Soft discard thud onto felt table
-  public playDiscard() {
+  private playNoiseBurst(duration: number, centerFreq: number, q: number, volume: number, delay = 0) {
     const ctx = this.getCtx();
     if (!ctx) return;
     try {
-      const now = ctx.currentTime;
-      // Short filtered noise burst for ceramic tap
-      const bufferSize = Math.floor(ctx.sampleRate * 0.05);
-      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const start = ctx.currentTime + delay;
+      const size = Math.max(64, Math.floor(ctx.sampleRate * duration));
+      const buffer = ctx.createBuffer(1, size, ctx.sampleRate);
       const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.16));
+      for (let i = 0; i < size; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (size * 0.2));
       }
       const noise = ctx.createBufferSource();
       noise.buffer = buffer;
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.value = 1800;
-      filter.Q.value = 2.4;
-
+      filter.frequency.value = centerFreq;
+      filter.Q.value = q;
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.35, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-
+      gain.gain.setValueAtTime(volume, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
-      noise.start(now);
-
-      // Add subtle jade body knock
-      this.playTileClick(0.86 + Math.random() * 0.12);
+      noise.start(start);
     } catch {
       // ignore
     }
   }
 
-  public playAction(kind: 'chi' | 'peng' | 'gang' | 'hu' | 'zimo' | 'horse' | 'dingque') {
-    const ctx = this.getCtx();
-    if (!ctx) return;
-    try {
-      const now = ctx.currentTime;
-      if (kind === 'hu' || kind === 'zimo') {
-        // Pentatonic celebratory guzheng arpeggio
-        const notes = kind === 'zimo' ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [440, 523.25, 659.25, 880];
-        notes.forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const g = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, now + i * 0.075);
-          g.gain.setValueAtTime(0.001, now + i * 0.075);
-          g.gain.linearRampToValueAtTime(0.18, now + i * 0.075 + 0.015);
-          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.075 + 0.65);
-          osc.connect(g);
-          g.connect(ctx.destination);
-          osc.start(now + i * 0.075);
-          osc.stop(now + i * 0.075 + 0.7);
-        });
-        return;
-      }
+  // Realistic crisp jade-tile clack sound
+  public playTileClick(pitch = 1) {
+    this.playTone(1450 * pitch, 320 * pitch, 0.055, 0.22, 'triangle');
+    this.playTone(2800 * pitch, 920 * pitch, 0.032, 0.11, 'sine');
+  }
 
-      if (kind === 'gang') {
-        // Deep resonant gong/drum slam
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(190, now);
-        osc.frequency.exponentialRampToValueAtTime(62, now + 0.25);
-        g.gain.setValueAtTime(0.32, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-        osc.connect(g);
-        g.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.36);
-        this.playTileClick(1.15);
-        return;
-      }
+  public playTileSelect() {
+    this.playTone(1180, 1560, 0.045, 0.14, 'triangle');
+    this.playTone(2200, 1750, 0.028, 0.07, 'sine');
+  }
 
-      if (kind === 'horse') {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(660, now);
-        osc.frequency.exponentialRampToValueAtTime(990, now + 0.14);
-        g.gain.setValueAtTime(0.16, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-        osc.connect(g);
-        g.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.24);
-        return;
-      }
+  public playTileCancel() {
+    this.playTone(860, 540, 0.045, 0.11, 'triangle');
+  }
 
-      // Chi / Peng / Dingque crisp double knock
-      this.playTileClick(kind === 'peng' ? 1.25 : 1.05);
-      setTimeout(() => this.playTileClick(kind === 'peng' ? 1.4 : 1.15), 65);
-    } catch {
-      // ignore
+  public playTileDraw() {
+    this.playNoiseBurst(0.055, 2200, 1.8, 0.12, 0);
+    this.playTone(760, 980, 0.06, 0.12, 'triangle', 0.03);
+    this.playTone(1520, 1280, 0.04, 0.07, 'sine', 0.035);
+  }
+
+  // Soft discard thud onto felt table with subtle pitch variation per seat
+  public playDiscard(seatOffset = 0) {
+    const pitchBase = [0.96, 1.04, 0.9, 1.08][Math.abs(seatOffset) % 4];
+    this.playNoiseBurst(0.055, 1750 * pitchBase, 2.4, 0.34, 0);
+    this.playTileClick((0.84 + Math.random() * 0.12) * pitchBase);
+  }
+
+  // Opening shuffle/deal cascade
+  public playShuffleDeal() {
+    for (let i = 0; i < 6; i++) {
+      const delay = i * 0.048;
+      this.playNoiseBurst(0.04, 1500 + i * 260, 2.2, 0.16, delay);
+      this.playTone(900 + i * 110, 420 + i * 60, 0.035, 0.08, 'triangle', delay);
     }
+  }
+
+  public playButtonClick() {
+    this.playTone(720, 920, 0.035, 0.09, 'sine');
+  }
+
+  public playChatPop() {
+    this.playTone(480, 880, 0.07, 0.12, 'sine');
+    this.playTone(880, 1080, 0.06, 0.08, 'sine', 0.05);
+  }
+
+  public playClaimPrompt() {
+    this.playTone(880, 880, 0.09, 0.14, 'triangle', 0);
+    this.playTone(1174.66, 1174.66, 0.14, 0.16, 'triangle', 0.09);
+  }
+
+  public playTingAlert() {
+    const notes = [659.25, 880, 1318.5];
+    notes.forEach((f, i) => {
+      this.playTone(f, f, 0.34, 0.11, 'sine', i * 0.065);
+    });
+  }
+
+  public playHorseHit() {
+    this.playTone(783.99, 783.99, 0.25, 0.18, 'triangle', 0);
+    this.playTone(1046.5, 1046.5, 0.36, 0.2, 'triangle', 0.08);
+    this.playTone(1567.98, 1567.98, 0.42, 0.14, 'sine', 0.14);
+  }
+
+  public playHorseMiss() {
+    this.playTone(340, 220, 0.11, 0.14, 'triangle', 0);
+  }
+
+  public playCoinGain() {
+    const notes = [987.77, 1318.51, 1567.98, 2093.0];
+    notes.forEach((f, i) => {
+      this.playTone(f, f * 1.01, 0.22, 0.14, 'sine', i * 0.06);
+      this.playTone(f * 2, f * 2, 0.14, 0.05, 'triangle', i * 0.06);
+    });
+  }
+
+  public playAction(kind: 'chi' | 'peng' | 'gang' | 'hu' | 'zimo' | 'horse' | 'dingque') {
+    if (kind === 'hu' || kind === 'zimo') {
+      const notes =
+        kind === 'zimo'
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98]
+          : [440, 523.25, 659.25, 880, 1046.5];
+      notes.forEach((freq, i) => {
+        this.playTone(freq, freq, 0.65, 0.18, 'triangle', i * 0.072);
+        this.playTone(freq * 1.5, freq * 1.5, 0.35, 0.06, 'sine', i * 0.072);
+      });
+      return;
+    }
+
+    if (kind === 'gang') {
+      this.playTone(195, 58, 0.32, 0.34, 'sine', 0);
+      this.playNoiseBurst(0.08, 900, 1.5, 0.2, 0);
+      this.playTileClick(1.18);
+      return;
+    }
+
+    if (kind === 'horse') {
+      this.playTone(660, 990, 0.2, 0.15, 'sine', 0);
+      return;
+    }
+
+    if (kind === 'dingque') {
+      this.playTone(587.33, 587.33, 0.1, 0.12, 'triangle', 0);
+      this.playTone(880, 880, 0.14, 0.13, 'triangle', 0.07);
+      return;
+    }
+
+    // Chi / Peng crisp double knock
+    this.playTileClick(kind === 'peng' ? 1.25 : 1.05);
+    setTimeout(() => this.playTileClick(kind === 'peng' ? 1.42 : 1.18), 65);
   }
 
   public speak(text: string, dialect: 'yue' | 'chuan' | 'xiang' | 'mandarin' = 'mandarin') {

@@ -17,7 +17,9 @@ export const HorseRevealModal: React.FC<HorseRevealModalProps> = ({ province, ho
   useEffect(() => {
     if (revealedCount < horses.length) {
       const t = setTimeout(() => {
-        soundEngine.playAction('horse');
+        const cur = horses[revealedCount];
+        if (cur?.isHit) soundEngine.playHorseHit();
+        else soundEngine.playHorseMiss();
         setRevealedCount((c) => c + 1);
       }, 420);
       return () => clearTimeout(t);
@@ -26,7 +28,7 @@ export const HorseRevealModal: React.FC<HorseRevealModalProps> = ({ province, ho
       onDone();
     }, 1050);
     return () => clearTimeout(t2);
-  }, [revealedCount, horses.length, onDone]);
+  }, [revealedCount, horses, onDone]);
 
   const hitCount = horses.slice(0, revealedCount).filter((h) => h.isHit).length;
 

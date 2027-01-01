@@ -3,13 +3,16 @@ import { getTileInfo } from '@shared/tiles';
 
 interface MahjongTileProps {
   tile: number;
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'hand';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'hand' | 'hand-single' | 'hand-double';
   faceDown?: boolean;
   selected?: boolean;
   highlight?: boolean;
+  matchHighlight?: boolean;
   disabled?: boolean;
   isWild?: boolean;
   isDingque?: boolean;
+  isDrawn?: boolean;
+  isRecommended?: boolean;
   showTingDot?: boolean;
   badgeText?: string;
   onClick?: () => void;
@@ -21,7 +24,6 @@ interface MahjongTileProps {
 const CN_WAN = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
 const WINDS = ['東', '南', '西', '北'];
 
-// Exact traditional mahjong pip coordinates on 100x136 viewBox
 const TONG_LAYOUTS: Record<number, { x: number; y: number; r: number; c: string }[]> = {
   1: [{ x: 50, y: 68, r: 28, c: '#c82333' }],
   2: [
@@ -110,7 +112,6 @@ function renderBambooStick(x: number, y: number, h: number, color: string, key: 
     <g key={key} transform={`translate(${x}, ${y}) rotate(${tilt})`}>
       <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={w / 2} fill={color} />
       <rect x={-w / 2 + 1.5} y={-h / 2 + 2} width={w * 0.28} height={h - 4} rx={1.5} fill="rgba(255,255,255,0.28)" />
-      {/* bamboo joint nodes */}
       <rect x={-w / 2 - 1} y={-h * 0.04} width={w + 2} height={3.5} rx={1.5} fill="#fffdf6" />
       <rect x={-w / 2 - 1} y={-h * 0.04 + 1} width={w + 2} height={1.8} rx={1} fill={color} />
     </g>
@@ -118,30 +119,21 @@ function renderBambooStick(x: number, y: number, h: number, color: string, key: 
 }
 
 function renderYaoJi() {
-  // Cute stylized green & red peacock/sparrow for 1-bamboo (幺鸡)
   return (
     <g>
       <circle cx="50" cy="70" r="36" fill="rgba(21,128,61,0.08)" />
-      {/* Tail feathers */}
       <path d="M50 84 L32 114 L43 108 L50 118 L57 108 L68 114 Z" fill="#15803d" />
       <circle cx="38" cy="108" r="3.5" fill="#c82333" />
       <circle cx="62" cy="108" r="3.5" fill="#c82333" />
-      {/* Body */}
       <ellipse cx="50" cy="74" rx="18" ry="22" fill="#16a34a" />
       <ellipse cx="50" cy="78" rx="11" ry="13" fill="#fef08a" />
-      {/* Wings */}
       <path d="M32 66 Q18 76 34 88 Q36 78 39 70 Z" fill="#15803d" />
       <path d="M68 66 Q82 76 66 88 Q64 78 61 70 Z" fill="#15803d" />
-      {/* Neck & Head */}
       <circle cx="50" cy="44" r="14" fill="#15803d" />
-      {/* Crest */}
       <path d="M46 31 Q50 18 58 24 Q52 29 53 32" fill="#c82333" />
-      {/* Beak */}
       <path d="M62 42 L74 46 L61 50 Z" fill="#dc2626" />
-      {/* Eye */}
       <circle cx="55" cy="42" r="3.2" fill="#fffdf6" />
       <circle cx="56" cy="42" r="1.6" fill="#111827" />
-      {/* Chest red stripe */}
       <path d="M42 68 Q50 74 58 68" fill="none" stroke="#dc2626" strokeWidth="3.5" strokeLinecap="round" />
     </g>
   );
@@ -211,10 +203,9 @@ const TIAO_LAYOUTS: Record<number, { x: number; y: number; h: number; c: string;
 };
 
 function TileFaceSvg({ tile }: { tile: number }) {
-  // Wan (0..8)
   if (tile >= 0 && tile <= 8) {
     return (
-      <svg viewBox="0 0 100 136" className="w-full h-full" style={{ width: '92%', height: '92%' }}>
+      <svg viewBox="0 0 100 136" style={{ width: '92%', height: '92%' }}>
         <text
           x="50"
           y="58"
@@ -241,7 +232,6 @@ function TileFaceSvg({ tile }: { tile: number }) {
     );
   }
 
-  // Tong (9..17)
   if (tile >= 9 && tile <= 17) {
     const rank = tile - 8;
     const layout = TONG_LAYOUTS[rank] ?? [];
@@ -252,7 +242,6 @@ function TileFaceSvg({ tile }: { tile: number }) {
     );
   }
 
-  // Tiao (18..26)
   if (tile >= 18 && tile <= 26) {
     const rank = tile - 17;
     return (
@@ -264,7 +253,6 @@ function TileFaceSvg({ tile }: { tile: number }) {
     );
   }
 
-  // Winds (27..30)
   if (tile >= 27 && tile <= 30) {
     return (
       <svg viewBox="0 0 100 136" style={{ width: '92%', height: '92%' }}>
@@ -283,7 +271,6 @@ function TileFaceSvg({ tile }: { tile: number }) {
     );
   }
 
-  // Dragons: 31=中 32=发 33=白
   if (tile === 31) {
     return (
       <svg viewBox="0 0 100 136" style={{ width: '92%', height: '92%' }}>
@@ -332,9 +319,12 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
   faceDown = false,
   selected = false,
   highlight = false,
+  matchHighlight = false,
   disabled = false,
   isWild = false,
   isDingque = false,
+  isDrawn = false,
+  isRecommended = false,
   showTingDot = false,
   badgeText,
   onClick,
@@ -374,6 +364,8 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
         onClick && !disabled ? 'mj-tile-interactive' : '',
         selected ? 'mj-tile-selected' : '',
         highlight ? 'mj-tile-highlight' : '',
+        matchHighlight ? 'mj-tile-match' : '',
+        isDrawn ? 'mj-tile-drawn' : '',
         disabled ? 'mj-tile-disabled' : '',
         isWild ? 'mj-tile-wild' : '',
         isDingque ? 'mj-tile-dq' : '',
@@ -388,6 +380,28 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
       }}
     >
       <TileFaceSvg tile={tile} />
+
+      {isDrawn && (
+        <span
+          style={{
+            position: 'absolute',
+            top: -10,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'linear-gradient(135deg,#fde047,#f59e0b)',
+            color: '#451a03',
+            fontSize: 8.5,
+            fontWeight: 900,
+            padding: '0 4px',
+            borderRadius: 5,
+            lineHeight: 1.35,
+            whiteSpace: 'nowrap',
+            boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+          }}
+        >
+          刚摸
+        </span>
+      )}
 
       {isWild && (
         <span
@@ -428,7 +442,7 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
         </span>
       )}
 
-      {showTingDot && (
+      {showTingDot && !isDrawn && (
         <span
           style={{
             position: 'absolute',
@@ -443,6 +457,28 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
             boxShadow: '0 0 8px rgba(250,204,21,0.9)',
           }}
         />
+      )}
+
+      {isRecommended && !showTingDot && !isDrawn && (
+        <span
+          style={{
+            position: 'absolute',
+            top: -8,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'linear-gradient(135deg,#2dd4bf,#0f766e)',
+            color: '#ecfeff',
+            fontSize: 8,
+            fontWeight: 900,
+            padding: '0 4px',
+            borderRadius: 4,
+            lineHeight: 1.35,
+            whiteSpace: 'nowrap',
+            boxShadow: '0 1px 4px rgba(0,0,0,0.45)',
+          }}
+        >
+          荐
+        </span>
       )}
 
       {badgeText && (

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Palette, Smartphone, User, X } from 'lucide-react';
+import { Coins, Palette, Smartphone, User, X } from 'lucide-react';
 import { PROVINCE_MAP } from '@shared/tiles';
 import type { ThemeId } from '@shared/types';
 import { getRankTitle, THEME_META, type PlayerProfile } from '../storage/profileStore';
@@ -8,6 +8,7 @@ interface ProfileAndGuideModalProps {
   initialTab: 'profile' | 'theme' | 'ios';
   profile: PlayerProfile;
   onUpdateProfile: (patch: Partial<PlayerProfile>) => void;
+  onOpenVault: () => void;
   onClose: () => void;
 }
 
@@ -17,6 +18,7 @@ export const ProfileAndGuideModal: React.FC<ProfileAndGuideModalProps> = ({
   initialTab,
   profile,
   onUpdateProfile,
+  onOpenVault,
   onClose,
 }) => {
   const [tab, setTab] = useState<'profile' | 'theme' | 'ios'>(initialTab);
@@ -156,6 +158,23 @@ export const ProfileAndGuideModal: React.FC<ProfileAndGuideModalProps> = ({
             <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
               当前段位：<b style={{ color: '#fde047' }}>{rank.badge} {rank.title}</b>（经验 {profile.xp} / 最高牌型：{profile.bestPattern}）
             </div>
+
+            <button
+              type="button"
+              className="btn-gold"
+              onClick={onOpenVault}
+              style={{
+                width: '100%',
+                padding: '10px 14px',
+                fontSize: 14,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+            >
+              <Coins size={16} /> 老板小金库（加钱 / 财神暗号）
+            </button>
 
             {profile.history.length > 0 && (
               <div>
